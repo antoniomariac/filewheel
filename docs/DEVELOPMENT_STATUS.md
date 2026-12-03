@@ -15,9 +15,9 @@ _Last updated: 2026-12-03_
 
 | Area | State |
 |---|---|
-| Core logic (images, PDF structure, safe output) | **Tested** — 20 automated tests pass on Linux |
-| PDFium rendering | **Untested** until the Windows CI run passes |
-| Desktop shell compile | **Untested** until the Windows CI run passes |
+| Core logic (images, PDF structure, safe output) | **Tested** — 20 automated tests pass on Linux and Windows (CI) |
+| PDFium rendering | **Tested** on Windows CI (renders at 150 DPI) |
+| Desktop shell build + installer | **Tested** — Windows CI builds a 5.8 MB NSIS installer (prototype-1) |
 | Drag interaction, DPI, multi-monitor | **Untested** — needs the manual checklist (docs/TESTING.md) on a real PC |
 | Windows 10 | **Untested** |
 
