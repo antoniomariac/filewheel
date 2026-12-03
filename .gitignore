@@ -1,0 +1,7 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+# Downloaded during CI builds (see .github/workflows/windows.yml)
+src-tauri/pdfium/
+tsconfig.tsbuildinfo

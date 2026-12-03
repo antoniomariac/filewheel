@@ -1,0 +1,19 @@
+[package]
+name = "filewheel-core"
+description = "Platform-independent file detection, action registry and processing engines for FileWheel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "tiff", "bmp", "gif", "rayon"] }
+infer = "0.19"
+lopdf = "0.36"
+pdfium-render = { version = "0.8", features = ["image"] }
+serde = { version = "1", features = ["derive"] }
+tempfile = "3"
+thiserror = "2"
+
+[dev-dependencies]
+serde_json = "1"

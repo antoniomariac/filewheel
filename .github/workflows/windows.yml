@@ -1,0 +1,83 @@
+name: Windows build
+
+# Builds and tests FileWheel on Windows, then publishes the installer as a
+# GitHub pre-release so it can be downloaded without any local tooling.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # needed to create pre-releases
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Download PDFium (BSD/Apache, prebuilt by bblanchon/pdfium-binaries)
+        shell: pwsh
+        run: |
+          $url = "https://github.com/bblanchon/pdfium-binaries/releases/latest/download/pdfium-win-x64.tgz"
+          New-Item -ItemType Directory -Force pdfium-dist, src-tauri/pdfium | Out-Null
+          Invoke-WebRequest $url -OutFile pdfium.tgz
+          tar -xzf pdfium.tgz -C pdfium-dist
+          Get-ChildItem -Recurse pdfium-dist | Select-Object -First 20 FullName
+          Copy-Item pdfium-dist/bin/pdfium.dll src-tauri/pdfium/pdfium.dll
+          if (Test-Path pdfium-dist/LICENSE) { Copy-Item pdfium-dist/LICENSE src-tauri/pdfium/PDFium-LICENSE.txt }
+          else { "PDFium is licensed under the BSD-3-Clause and Apache-2.0 licences. See https://pdfium.googlesource.com/pdfium/+/main/LICENSE" | Out-File src-tauri/pdfium/PDFium-LICENSE.txt }
+          if (Test-Path pdfium-dist/VERSION) { Get-Content pdfium-dist/VERSION }
+          "FILEWHEEL_PDFIUM=$PWD\src-tauri\pdfium\pdfium.dll" >> $env:GITHUB_ENV
+
+      - name: Core tests (images, PDF, safe output, PDFium rendering)
+        run: cargo test -p filewheel-core -- --nocapture
+
+      - name: Install UI dependencies
+        run: npm ci
+
+      - name: Type-check UI
+        run: npm run typecheck
+
+      - name: Build installer
+        run: npm run tauri build
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FileWheel-windows-installer
+          path: target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+      - name: Publish pre-release
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "prototype-${{ github.run_number }}"
+          $exe = (Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1).FullName
+          $notes = @"
+          Automated prototype build from commit ${{ github.sha }}.
+
+          **Unsigned build:** Windows SmartScreen will warn on first run. Click *More info → Run anyway*.
+          Code signing (SignPath Foundation or Microsoft Store) is planned.
+
+          See docs/TESTING.md for the manual test checklist.
+          "@
+          gh release create $tag $exe --prerelease --target ${{ github.sha }} --title "FileWheel prototype #${{ github.run_number }}" --notes $notes
